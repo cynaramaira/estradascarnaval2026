@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de Estradas PE - Carnaval 2026</title>
+    <style>
+        /* Reset e Configurações Básicas */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #f0f0f0;
+            height: 100vh;
+            overflow: hidden; /* Evita scroll no iframe */
+        }
+
+        /* Variáveis de Cores Jamildo */
+        :root {
+            --laranja-jamildo: #f83d03;
+            --azul-jamildo: #024796;
+            --branco: #ffffff;
+            --cinza-fundo: #f9f9f9;
+            --cinza-texto: #333333;
+        }
+
+        /* Container Principal 600x600 */
+        .infografico-container {
+            width: 600px;
+            height: 600px;
+            background-color: var(--branco);
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Cabeçalho */
+        header {
+            padding: 15px 20px;
+            background-color: var(--branco);
+            border-bottom: 3px solid var(--laranja-jamildo);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .logo-img {
+            height: 35px;
+            width: auto;
+        }
+
+        .titulo-header {
+            color: var(--azul-jamildo);
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+            text-align: right;
+        }
+
+        /* Área do Mapa */
+        .mapa-area {
+            flex-grow: 1;
+            position: relative;
+            background: linear-gradient(180deg, #fdfbfb 0%, #ebedee 100%);
+        }
+
+        /* SVG da Estrada */
+        .estrada-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* Deixa o clique passar para os botões */
+        }
+
+        .caminho-estrada {
+            fill: none;
+            stroke: #d1d5db;
+            stroke-width: 20;
+            stroke-linecap: round;
+            filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.1));
+        }
+
+        .caminho-estrada-progresso {
+            fill: none;
+            stroke: var(--azul-jamildo);
+            stroke-width: 6;
+            stroke-dasharray: 10 10;
+            opacity: 0.3;
+        }
+
+        /* Marcadores (Pins) */
+        .pin {
+            position: absolute;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            cursor: pointer;
+            transform: translate(-50%, -50%);
+            border: 3px solid var(--branco);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: var(--branco);
+            font-size: 10px;
+            z-index: 5;
+        }
+
+        .pin:hover {
+            transform: translate(-50%, -50%) scale(1.2);
+            z-index: 6;
+        }
+
+        .pin.concluida {
+            background-color: var(--azul-jamildo);
+        }
+
+        .pin.obras {
+            background-color: var(--laranja-jamildo);
+            animation: pulse 2s infinite;
+        }
+
+        /* Animação para obras em andamento */
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(248, 61, 3, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(248, 61, 3, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(248, 61, 3, 0); }
+        }
+
+        /* Rótulos dos Pins */
+        .pin-label {
+            position: absolute;
+            top: -25px;
+            background: var(--azul-jamildo);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        .pin:hover .pin-label {
+            opacity: 1;
+        }
+
+        /* Legenda */
+        .legenda {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.9);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .item-legenda {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .bola {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+
+        .bola-azul { background-color: var(--azul-jamildo); }
+        .bola-laranja { background-color: var(--laranja-jamildo); }
+
+        /* Painel de Detalhes (Card Inferior) */
+        .painel-detalhes {
+            height: 190px;
+            background-color: var(--branco);
+            border-top: 1px solid #e0e0e0;
+            padding: 20px;
+            z-index: 20;
+            transition: transform 0.3s ease;
+        }
+
+        .titulo-detalhe {
+            color: var(--azul-jamildo);
+            font-size: 18px;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .tag-status {
+            font-size: 10px;
+            padding: 3px 8px;
+            border-radius: 12px;
+            text-transform: uppercase;
+            font-weight: bold;
+            color: white;
+        }
+
+        .tag-concluida { background-color: var(--azul-jamildo); }
+        .tag-obras { background-color: var(--laranja-jamildo); }
+
+        .subtitulo-detalhe {
+            color: var(--laranja-jamildo);
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .texto-detalhe {
+            color: var(--cinza-texto);
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dotted #ccc;
+        }
+
+        .stat-item strong {
+            display: block;
+            font-size: 11px;
+            color: #666;
+        }
+        .stat-item span {
+            font-size: 13px;
+            font-weight: bold;
+            color: var(--azul-jamildo);
+        }
+
+        /* Instrução Inicial */
+        .instrucao {
+            text-align: center;
+            color: #888;
+            font-size: 14px;
+            margin-top: 40px;
+        }
+
+        /* Etiquetas de Região no Mapa */
+        .regiao-label {
+            position: absolute;
+            font-size: 12px; /* Aumentei levemente para melhor leitura */
+            font-weight: bold;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .norte { top: 30px; left: 20px; } /* Ajustei 10px para baixo para evitar corte */
+        .sul { bottom: 200px; right: 20px; }
+
+    </style>
+</head>
+<body>
+
+    <div class="infografico-container">
+        <header>
+            <img src="https://jamildo.com/media/uploads/logojamildo.png" alt="Logo Jamildo" class="logo-img">
+            <div class="titulo-header">Estradas PE<br>Carnaval 2026</div>
+        </header>
+
+        <div class="mapa-area">
+            <!-- Legenda -->
+            <div class="legenda">
+                <div class="item-legenda">
+                    <div class="bola bola-laranja"></div> Obras em Andamento
+                </div>
+                <div class="item-legenda">
+                    <div class="bola bola-azul"></div> Obras Concluídas
+                </div>
+            </div>
+
+            <!-- Etiquetas de Região -->
+            <div class="regiao-label norte">Norte</div>
+            <div class="regiao-label sul">Sul</div>
+
+            <!-- Desenho da Estrada (SVG) -->
+            <svg class="estrada-svg" viewBox="0 0 600 400" preserveAspectRatio="none">
+                <!-- Curva representando o caminho Norte -> Sul -->
+                <path d="M 100,20 C 100,100 500,100 500,200 C 500,300 100,300 100,380" class="caminho-estrada" />
+                <path d="M 100,20 C 100,100 500,100 500,200 C 500,300 100,300 100,380" class="caminho-estrada-progresso" />
+            </svg>
+
+            <!-- Pins Interativos (Posicionados em % relativos à curva SVG) -->
+            <!-- Litoral Norte (Topo) -->
+            <!-- PE-001 -->
+            <div class="pin concluida" style="top: 15%; left: 18%;" onclick="mostrarDados('pe001')">
+                001
+                <div class="pin-label">Itamaracá</div>
+            </div>
+
+            <!-- PE-035 -->
+            <div class="pin obras" style="top: 25%; left: 35%;" onclick="mostrarDados('pe035')">
+                035
+                <div class="pin-label">Acesso Ilha</div>
+            </div>
+
+             <!-- PE-031 -->
+             <div class="pin concluida" style="top: 30%; left: 60%;" onclick="mostrarDados('pe031')">
+                031
+                <div class="pin-label">Itapissuma</div>
+            </div>
+
+            <!-- Meio / Transição -->
+            
+            <!-- Litoral Sul (Baixo) -->
+            <!-- PE-060 -->
+            <div class="pin obras" style="top: 55%; left: 80%;" onclick="mostrarDados('pe060')">
+                060
+                <div class="pin-label">Cabo/Divisa</div>
+            </div>
+
+            <!-- PE-051 -->
+            <div class="pin obras" style="top: 75%; left: 50%;" onclick="mostrarDados('pe051')">
+                051
+                <div class="pin-label">Porto de Galinhas</div>
+            </div>
+
+            <!-- PE-061 -->
+            <div class="pin concluida" style="top: 85%; left: 20%;" onclick="mostrarDados('pe061')">
+                061
+                <div class="pin-label">Sirinhaém</div>
+            </div>
+        </div>
+
+        <!-- Painel de Informações -->
+        <div class="painel-detalhes" id="painelInfo">
+            <div class="instrucao">
+                <p style="font-weight: bold; color: var(--azul-jamildo); margin-bottom: 5px;">Planeje sua rota</p>
+                Toque nos pontos da estrada acima para ver o status da obra, custos e destinos.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados das Estradas baseados na matéria
+        const dadosEstradas = {
+            'pe001': {
+                nome: 'PE-001 (Litoral Norte)',
+                status: 'Concluída',
+                tipo: 'concluida',
+                custo: 'R$ 17,4 milhões',
+                trecho: 'Forte Orange ↔ Rotatória PE-035',
+                descricao: 'O trecho de 4,9 km em Itamaracá recebeu nova pavimentação, drenagem e sinalização. A obra facilita o acesso direto ao histórico Forte Orange.'
+            },
+            'pe031': {
+                nome: 'PE-031 (Litoral Norte)',
+                status: 'Concluída',
+                tipo: 'concluida',
+                custo: '+ R$ 13 milhões',
+                trecho: 'BR-101 ↔ Itapissuma',
+                descricao: 'A requalificação abrange 3,8 km e conecta a rodovia federal ao polo gastronômico. O projeto incluiu a criação de uma ciclofaixa e sinalização nova.'
+            },
+            'pe035': {
+                nome: 'PE-035 (Litoral Norte)',
+                status: 'Em Fase Final',
+                tipo: 'obras',
+                custo: 'R$ 28 milhões',
+                trecho: 'Principal acesso à Ilha de Itamaracá',
+                descricao: 'Obra crucial para o turismo local. A restauração visa elevar a ocupação hoteleira com a retomada de grandes eventos na região.'
+            },
+            'pe061': {
+                nome: 'PE-061 (Litoral Sul)',
+                status: 'Concluída',
+                tipo: 'concluida',
+                custo: 'Não informado', // Matéria não especifica valor exato deste trecho, foca na quilometragem
+                trecho: 'Sirinhaém ↔ Barra de Sirinhaém',
+                descricao: 'Rota alternativa para as praias com 10,8 km restaurados. O DER executou a reciclagem do pavimento e aplicou nova camada asfáltica.'
+            },
+            'pe060': {
+                nome: 'PE-060 (Litoral Sul)',
+                status: 'Em Obras (Entrega: Abril/26)',
+                tipo: 'obras',
+                custo: 'R$ 80,3 milhões',
+                trecho: 'Cabo de Santo Agostinho ↔ Divisa AL',
+                descricao: 'Principal corredor turístico para o sul. O DER garante a trafegabilidade durante o Carnaval, apesar da previsão de entrega para abril.'
+            },
+            'pe051': {
+                nome: 'PE-051 (Litoral Sul)',
+                status: 'Em Obras',
+                tipo: 'obras',
+                custo: 'R$ 28 milhões',
+                trecho: 'PE-060 ↔ PE-009',
+                descricao: 'Via estratégica de acesso a Serrambi, Porto de Galinhas e Muro Alto. A requalificação avança para conectar a malha viária aos resorts.'
+            }
+        };
+
+        function mostrarDados(id) {
+            const dados = dadosEstradas[id];
+            const painel = document.getElementById('painelInfo');
+            
+            // Define a classe da tag de status
+            const classeTag = dados.tipo === 'concluida' ? 'tag-concluida' : 'tag-obras';
+
+            // Monta o HTML do card
+            painel.innerHTML = `
+                <div class="titulo-detalhe">
+                    ${dados.nome}
+                    <span class="tag-status ${classeTag}">${dados.status}</span>
+                </div>
+                <span class="subtitulo-detalhe">${dados.trecho}</span>
+                <p class="texto-detalhe">${dados.descricao}</p>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <strong>Investimento</strong>
+                        <span>${dados.custo}</span>
+                    </div>
+                     <div class="stat-item">
+                        <strong>Região</strong>
+                        <span>${id.includes('001') || id.includes('031') || id.includes('035') ? 'Litoral Norte' : 'Litoral Sul'}</span>
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
